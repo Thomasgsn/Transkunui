@@ -1,0 +1,25 @@
+[package]
+name = "transkunui"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+midly = "0.5"
+symphonia = { version = "0.5", features = ["mp3"] }
+rubato = "0.16"
+tch = "0.22"
+zip = { version = "0.6", default-features = false }
+percent-encoding = "2"
+tower-http = { version = "0.6", features = ["fs"] }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+opt-level = 2

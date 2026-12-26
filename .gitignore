@@ -1,0 +1,7 @@
+/.native/
+/target/
+/web/pkg/
+/web/target/
+/history/
+*.log
+*.tmp

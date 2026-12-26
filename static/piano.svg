@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="frame" x2=".28" y2="1">
+      <stop stop-color="#606269"/><stop offset=".38" stop-color="#28292c"/><stop offset="1" stop-color="#101012"/>
+    </linearGradient>
+    <linearGradient id="ivory" x2="0" y2="1">
+      <stop stop-color="#bdbdc1"/><stop offset=".11" stop-color="#eeeef0"/><stop offset=".78" stop-color="white"/><stop offset=".96" stop-color="#f8f8fa"/><stop offset="1" stop-color="#d8d8dc"/>
+    </linearGradient>
+    <linearGradient id="ebony" x2="0" y2="1">
+      <stop stop-color="#171719"/><stop offset=".83" stop-color="#38383d"/><stop offset=".91" stop-color="#515158"/><stop offset=".93" stop-color="#18181a"/>
+    </linearGradient>
+    <g id="key">
+      <rect width="15" height="62" rx="2.6" fill="#aaaab0"/>
+      <rect width="15" height="59" rx="2.4" fill="url(#ivory)"/>
+    </g>
+    <g id="sharp">
+      <rect x="-1" width="13" height="40" rx="3" opacity=".18"/>
+      <rect width="10" height="38" rx="2" fill="url(#ebony)" stroke="#0f0f10"/>
+    </g>
+  </defs>
+  <rect x="1" y="1" width="98" height="98" rx="23" fill="url(#frame)" stroke="#19191b"/>
+  <path d="M6 20Q9 3 26 3H74Q91 3 94 20" fill="none" stroke="#fff" opacity=".25"/>
+  <path d="M10 24H90" stroke="#be4945" stroke-width="2"/>
+  <g transform="translate(10.5 26)">
+    <use href="#key"/><use href="#key" x="16"/><use href="#key" x="32"/><use href="#key" x="48"/><use href="#key" x="64"/>
+    <use href="#sharp" x="10.5"/><use href="#sharp" x="42.5"/><use href="#sharp" x="58.5"/>
+  </g>
+</svg>
