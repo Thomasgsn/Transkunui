@@ -1,4 +1,7 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod audio;
+mod desktop;
 mod model;
 mod transcribe;
 
@@ -20,11 +23,11 @@ use std::{
     time::SystemTime,
 };
 use tch::Device;
-use tower_http::services::ServeDir;
 use uuid::Uuid;
 
 #[derive(Clone)]
 struct App {
+    desktop: bool,
     history: PathBuf,
     engine: Arc<Mutex<Option<(Device, model::Model)>>>,
     gpu: bool,
@@ -48,7 +51,7 @@ fn internal(e: impl std::fmt::Display) -> ApiError {
     eprintln!("{e}");
     error(
         StatusCode::INTERNAL_SERVER_ERROR,
-        "Operation failed. Check the console for details.",
+        "Operation failed. Check available disk space and try again.",
     )
 }
 
@@ -82,7 +85,9 @@ async fn state(State(app): State<App>) -> Result<Json<Value>, ApiError> {
         }
     }
     items.sort_by_key(|i| std::cmp::Reverse(i.date));
-    Ok(Json(json!({"gpu":app.gpu,"items":items})))
+    Ok(Json(
+        json!({"gpu":app.gpu,"items":items,"desktop":app.desktop}),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -197,25 +202,57 @@ async fn delete(State(app): State<App>, Path(id): Path<Uuid>) -> Result<StatusCo
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+fn main() {
+    if let Err(e) = launch() {
+        rfd::MessageDialog::new()
+            .set_title("Transkun UI")
+            .set_level(rfd::MessageLevel::Error)
+            .set_description(format!("Could not start Transkun UI.\n\n{e:#}"))
+            .show();
+        std::process::exit(1);
+    }
+}
+
+fn launch() -> anyhow::Result<()> {
     tch::set_num_threads(6);
-    let history =
-        PathBuf::from(std::env::var_os("TRANSKUN_HISTORY").unwrap_or_else(|| "history".into()));
+    let browser = std::env::args().any(|a| a == "--serve");
+    let data = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_else(|| ".".into()))
+        .join("Transkun UI");
+    let history = std::env::var_os("TRANSKUN_HISTORY")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            if browser {
+                "history".into()
+            } else {
+                data.join("history")
+            }
+        });
     std::fs::create_dir_all(&history)?;
     let app = App {
+        desktop: !browser,
         history,
         engine: Default::default(),
         gpu: tch::Cuda::is_available(),
     };
-    let router = Router::new()
+    let mut router = Router::new()
         .route("/api", get(state).merge(post(convert)))
-        .route("/api/{id}", get(download).delete(delete))
-        .nest_service("/pkg", ServeDir::new("web/pkg"))
-        .fallback_service(ServeDir::new("static"))
+        .route("/api/{id}", get(download).delete(delete));
+    if !browser {
+        router = router.route("/api/{id}/save", post(desktop::save));
+    }
+    let router = router
+        .fallback(desktop::assets)
         .layer(DefaultBodyLimit::max(201_000_000))
         .layer(middleware::from_fn(guard))
         .with_state(app);
+    let runtime = tokio::runtime::Runtime::new()?;
+    if !browser {
+        return desktop::open(router, runtime, data);
+    }
+    runtime.block_on(serve(router))
+}
+
+async fn serve(router: Router) -> anyhow::Result<()> {
     let port = std::env::var("TRANSKUN_PORT")
         .unwrap_or_else(|_| "7860".into())
         .parse::<u16>()?;

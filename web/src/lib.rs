@@ -20,6 +20,7 @@ struct Item {
 #[derive(Deserialize)]
 struct State {
     gpu: bool,
+    desktop: bool,
     items: Vec<Item>,
 }
 #[derive(Deserialize)]
@@ -108,6 +109,9 @@ fn select(file: Option<File>) {
 
 async fn refresh() -> Result<(), gloo_net::Error> {
     let state: State = Request::get("/api").send().await?.json().await?;
+    if state.desktop {
+        el("body").set_attribute("data-desktop", "").unwrap();
+    }
     if state.gpu && el("#device").child_element_count() == 2 {
         el("#device")
             .insert_adjacent_html("beforeend", r#"<option value="cuda">GPU · CUDA</option>"#)
@@ -139,10 +143,7 @@ async fn refresh() -> Result<(), gloo_net::Error> {
 }
 async fn load_history() {
     if refresh().await.is_err() {
-        text(
-            "#error",
-            "Cannot load history. Check the local server and reload.",
-        );
+        text("#error", "Cannot load history. Try restarting Transkun UI.");
     }
 }
 async fn remove(id: String) {
@@ -189,6 +190,30 @@ async fn upload(file: File) -> Result<(), gloo_net::Error> {
 
 #[wasm_bindgen(start)]
 pub fn start() {
+    on("main", "click", |e| {
+        if !el("body").has_attribute("data-desktop") {
+            return;
+        }
+        let target = e.target().unwrap().unchecked_into::<web_sys::Element>();
+        if let Ok(Some(link)) = target.closest("a[download]")
+            && let Some(url) = link.get_attribute("href")
+        {
+            e.prevent_default();
+            spawn_local(async move {
+                text("#error", "");
+                let result = Request::post(&format!("{url}/save"))
+                    .header("X-Transkun", "local")
+                    .send()
+                    .await;
+                if !result.is_ok_and(|r| r.ok()) {
+                    text(
+                        "#error",
+                        "Could not save your MIDI file. Choose a writable folder.",
+                    );
+                }
+            });
+        }
+    });
     on("#help", "click", |_| {
         el("dialog")
             .unchecked_into::<HtmlDialogElement>()
@@ -257,7 +282,7 @@ pub fn start() {
                 text("#progress", "");
                 text(
                     "#error",
-                    "Transcription failed. Check the server or try a shorter file.",
+                    "Transcription failed. Try a shorter file or choose CPU.",
                 );
             }
             set_busy(false);

@@ -19,7 +19,13 @@ impl Model {
         // Never execute the pickle embedded in a checkpoint.
         let layout: HashMap<String, (usize, Vec<i64>)> =
             serde_json::from_str(include_str!("weights.json"))?;
-        let mut archive = ZipArchive::new(File::open(".native/2.0.pt")?)?;
+        let installed = std::env::current_exe()?.parent().unwrap().join("../2.0.pt");
+        let checkpoint = if installed.is_file() {
+            installed
+        } else {
+            ".native/2.0.pt".into()
+        };
+        let mut archive = ZipArchive::new(File::open(checkpoint)?)?;
         let mut weights = HashMap::new();
         for (name, (idx, shape)) in layout {
             let mut raw = archive.by_name(&format!("2.0/data/{idx}"))?;
